@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  LEADER
+  TECHNICIAN
+  USER
+}
+
+enum ReportStatus {
+  ABIERTO
+  EN_MANTENIMIENTO
+  OK
+  CANCELADO
+}
+
+model User {
+  employeeNumber Int      @id @map("employee_number")
+  name           String
+  role           UserRole @default(USER)
+  shift          String?  @map("turno")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  createdReports  MaintenanceReport[] @relation("ReportLeader")
+  assignedReports MaintenanceReport[] @relation("ReportTechnician")
+
+  @@map("users")
+}
+
+model Area {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  lines   Line[]
+  reports MaintenanceReport[]
+
+  @@map("areas")
+}
+
+model Line {
+  id        Int      @id @default(autoincrement())
+  name      String
+  areaId    Int      @map("area_id")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  area     Area          @relation(fields: [areaId], references: [id])
+  machines Machine[]
+  tools    Tooling[]
+
+  @@unique([areaId, name])
+  @@index([areaId])
+  @@map("lineas")
+}
+
+model Machine {
+  id        Int      @id @default(autoincrement())
+  name      String
+  lineId    Int      @map("linea_id")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  line    Line                @relation(fields: [lineId], references: [id])
+  reports MaintenanceReport[]
+
+  @@unique([name])
+  @@index([lineId])
+  @@map("maquinas")
+}
+
+model Tooling {
+  id        Int      @id @default(autoincrement())
+  name      String
+  lineId    Int      @map("linea_id")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  line    Line                @relation(fields: [lineId], references: [id])
+  reports MaintenanceReport[]
+
+  @@unique([lineId, name])
+  @@index([lineId])
+  @@map("herramentals")
+}
+
+model MaintenanceReport {
+  id                       Int          @id @default(autoincrement())
+  leaderEmployeeNumber     Int          @map("employee_number")
+  technicianEmployeeNumber Int?         @map("tecnico_employee_number")
+  areaId                   Int          @map("area_id")
+  machineId                Int          @map("maquina_id")
+  toolingId                Int?         @map("herramental_id")
+  status                   ReportStatus @default(ABIERTO)
+  failure                  String       @map("falla")
+  scrap                    Int          @default(0)
+  department               String?      @map("departamento")
+  shift                    String?      @map("turno")
+  failureDescription       String?      @map("descripcion_falla") @db.Text
+  resultDescription        String?      @map("descripcion_resultado") @db.Text
+  sparePartUsed            String?      @map("refaccion_utilizada")
+  startedAt                DateTime     @default(now()) @map("inicio")
+  acceptedAt               DateTime?    @map("aceptado_en")
+  finishedAt               DateTime?    @map("fin")
+  leaderName               String?      @map("lider_nombre")
+  technicianName           String?      @map("tecnico_nombre")
+  oneHourAlertSent         Boolean      @default(false) @map("alerta_1h_enviada")
+  createdAt                DateTime     @default(now()) @map("created_at")
+  updatedAt                DateTime     @updatedAt @map("updated_at")
+
+  leader     User     @relation("ReportLeader", fields: [leaderEmployeeNumber], references: [employeeNumber])
+  technician User?    @relation("ReportTechnician", fields: [technicianEmployeeNumber], references: [employeeNumber])
+  area       Area     @relation(fields: [areaId], references: [id])
+  machine    Machine  @relation(fields: [machineId], references: [id])
+  tooling    Tooling? @relation(fields: [toolingId], references: [id])
+
+  @@index([status, startedAt])
+  @@index([areaId, startedAt])
+  @@index([machineId, startedAt])
+  @@index([leaderEmployeeNumber])
+  @@index([technicianEmployeeNumber])
+  @@map("reportes")
+}
